@@ -1,0 +1,2 @@
+[functions.expire-attachments]
+verify_jwt = true

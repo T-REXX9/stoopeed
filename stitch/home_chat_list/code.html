@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>STOOPEED | Encrypted Comms</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=Inter:wght@300;400;500;600&amp;family=Manrope:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "primary": "#dbfcff",
+                        "outline": "#849495",
+                        "inverse-surface": "#e5e2e3",
+                        "error-container": "#93000a",
+                        "secondary-fixed": "#d9e2ff",
+                        "surface-container-high": "#2a2a2b",
+                        "on-error": "#690005",
+                        "on-secondary-fixed": "#001945",
+                        "surface-container-lowest": "#0e0e0f",
+                        "surface-container-highest": "#353436",
+                        "tertiary-fixed": "#f8d8ff",
+                        "on-tertiary": "#520071",
+                        "surface-container-low": "#1c1b1c",
+                        "on-primary-fixed-variant": "#004f54",
+                        "surface-variant": "#353436",
+                        "primary-fixed": "#7df4ff",
+                        "inverse-on-surface": "#313031",
+                        "on-primary-fixed": "#002022",
+                        "surface-bright": "#3a393a",
+                        "secondary-container": "#568dff",
+                        "on-error-container": "#ffdad6",
+                        "surface-tint": "#00dbe9",
+                        "error": "#ffb4ab",
+                        "tertiary": "#fff2fd",
+                        "primary-fixed-dim": "#00dbe9",
+                        "on-tertiary-container": "#9900d0",
+                        "outline-variant": "#3b494b",
+                        "on-tertiary-fixed-variant": "#74009f",
+                        "tertiary-fixed-dim": "#ecb2ff",
+                        "secondary-fixed-dim": "#b0c6ff",
+                        "inverse-primary": "#006970",
+                        "on-surface": "#e5e2e3",
+                        "on-secondary": "#002d6f",
+                        "background": "#131314",
+                        "surface": "#131314",
+                        "on-surface-variant": "#b9cacb",
+                        "secondary": "#b0c6ff",
+                        "on-secondary-fixed-variant": "#00429c",
+                        "on-background": "#e5e2e3",
+                        "tertiary-container": "#f4ccff",
+                        "on-primary-container": "#006970",
+                        "on-primary": "#00363a",
+                        "primary-container": "#00f0ff",
+                        "on-secondary-container": "#002661",
+                        "on-tertiary-fixed": "#320047",
+                        "surface-dim": "#131314",
+                        "surface-container": "#201f20"
+                    },
+                    "borderRadius": {
+                        "DEFAULT": "0.25rem",
+                        "lg": "0.5rem",
+                        "xl": "0.75rem",
+                        "full": "9999px"
+                    },
+                    "fontFamily": {
+                        "headline": ["Space Grotesk"],
+                        "body": ["Inter"],
+                        "label": ["Manrope"]
+                    }
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-header {
+            background: rgba(19, 19, 20, 0.6);
+            backdrop-filter: blur(20px);
+        }
+        .cyber-glow-primary {
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.3);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-background text-on-background font-body selection:bg-primary-container selection:text-on-primary-fixed">
+<!-- TopAppBar -->
+<header class="fixed top-0 w-full z-50 glass-header flex justify-between items-center px-6 h-16 w-full">
+<div class="flex items-center gap-4">
+<button class="text-[#E5E2E3] hover:opacity-80 transition-opacity active:scale-95 duration-200">
+<span class="material-symbols-outlined" data-icon="menu">menu</span>
+</button>
+<h1 class="font-['Space_Grotesk'] text-2xl font-bold tracking-tighter text-[#00F0FF]">STOOPEED</h1>
+</div>
+<div class="flex items-center gap-4">
+<button class="text-[#E5E2E3] hover:opacity-80 transition-opacity active:scale-95 duration-200">
+<span class="material-symbols-outlined" data-icon="light_mode">light_mode</span>
+</button>
+</div>
+</header>
+<main class="pt-20 pb-24 px-4 max-w-2xl mx-auto space-y-8">
+<!-- Search Bar Section -->
+<section class="relative group">
+<div class="absolute inset-y-0 left-4 flex items-center pointer-events-none">
+<span class="material-symbols-outlined text-outline text-sm" data-icon="search">search</span>
+</div>
+<input class="w-full bg-surface-container-low border-b border-outline-variant/20 focus:border-primary-container/40 focus:bg-surface-container-low transition-all duration-300 rounded-xl py-4 pl-12 pr-4 font-label text-xs tracking-widest uppercase placeholder:text-outline/50 focus:ring-0 focus:outline-none" placeholder="LOCATE CONNECTION..." type="text"/>
+<div class="absolute bottom-0 left-0 w-0 h-[1px] bg-primary-container transition-all duration-500 group-focus-within:w-full"></div>
+</section>
+<!-- Pinned Chats (Bento-ish horizontal scroll) -->
+<section class="space-y-4">
+<div class="flex justify-between items-end px-2">
+<h2 class="font-headline text-xs font-bold uppercase tracking-[0.2em] text-outline">PRIORITY_UPLINKS</h2>
+<span class="font-label text-[10px] text-primary-container/60">3 ACTIVE</span>
+</div>
+<div class="flex gap-4 overflow-x-auto no-scrollbar pb-2">
+<!-- Pin 1 -->
+<div class="flex-shrink-0 w-24 flex flex-col items-center gap-3 group cursor-pointer">
+<div class="relative">
+<div class="absolute inset-0 bg-primary-container/20 rounded-full blur-md opacity-0 group-hover:opacity-100 transition-opacity"></div>
+<img alt="user avatar" class="w-16 h-16 rounded-full border-2 border-primary-container/30 p-1 relative z-10" data-alt="high-tech cyberpunk female portrait with neon ocular implant and sleek silver hair on dark background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD4k8yExUlLziK2xwyGbX4PcnC7G6IkLRXay8nKN9CunlpojoPmKXRVQRANJBsvTUOMJ2Kw-g3Bs_MEMUR91dmGVy5Km0azL1Hhjl6CVo_RP2EQjD4xbMeY-QAfcis1mkyJREnXC3yUM6CBJL7ss5KQyNFRCmtHkaSxvq5rJcuQW8nz_zpK9fmU8erm-TmIkOR6uqtO4nSAMoIAk5JNm-m8MWaPAF80zDZQbv0sl3i_d6ie44T4fWDyyD9TVi9MnInvuMD6Dj2hXSo"/>
+<div class="absolute -bottom-1 -right-1 w-4 h-4 bg-primary-container rounded-full border-2 border-background z-20"></div>
+</div>
+<span class="font-label text-[10px] text-center tracking-tighter text-on-surface uppercase">Nova_9</span>
+</div>
+<!-- Pin 2 -->
+<div class="flex-shrink-0 w-24 flex flex-col items-center gap-3 group cursor-pointer">
+<div class="relative">
+<img alt="user avatar" class="w-16 h-16 rounded-full border-2 border-outline-variant/30 p-1" data-alt="masked mysterious character portrait with holographic glitch effects and deep shadows" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAbU4TXTTbo0Ydszn1FF0pmvx-eZIcMe-YJK0LmSXuNtK04GvEJCh5lOK-4RTfPc4Z9YAR1KwAl7ly4wDOqGv22J_iBZAySp27cV3kGuz6F_vURQSWfTTeSFRhJHPP5x6MgKkbokYUuKF2OMiDIcS1tDb-C69orXiMsUzQDUYdVVcLnK35gimnqoFbsJBuollWcCfTAXVBWkqsfMy4FUsXwKcIVIiSpxamZkejKjNFTRaWt0Ss0aNvw_gAX6gQuIZ_VyNqv0XN1_yA"/>
+<div class="absolute -bottom-1 -right-1 w-4 h-4 bg-secondary-container rounded-full border-2 border-background"></div>
+</div>
+<span class="font-label text-[10px] text-center tracking-tighter text-outline uppercase">Ghost_P</span>
+</div>
+<!-- Pin 3 -->
+<div class="flex-shrink-0 w-24 flex flex-col items-center gap-3 group cursor-pointer">
+<div class="relative">
+<img alt="user avatar" class="w-16 h-16 rounded-full border-2 border-outline-variant/30 p-1" data-alt="abstract digital entity representation with glowing fractals and binary code overlays" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDZg-X-xmZEnQUsy9HSXtqLIDRbDcrZMnWFFsBLkRbsqkqrAYPTjLiwH8HEedHz1d5uq1UnDh3sMCaRWqUnoKL2WztW0I1-JXqBVkgCJKbGYdM41A_0tECa_9f9yTGear8rFxXVhSLw1Dk4Xa4nYSu2nQOueCkssA6ZplPP4lA6rrKYU_mN8wew5MtpmaQDBLFcIhM1d0af8ykVS0aiwolgdza5f0cufGQiWfZ5IEeUiRNsS-JXl4A73CK2-ib8hDyuuwD9IWUEbxk"/>
+<div class="absolute -bottom-1 -right-1 w-4 h-4 bg-primary-container rounded-full border-2 border-background"></div>
+</div>
+<span class="font-label text-[10px] text-center tracking-tighter text-outline uppercase">Cipher_X</span>
+</div>
+</div>
+</section>
+<!-- Conversation List -->
+<section class="space-y-4">
+<div class="flex justify-between items-end px-2">
+<h2 class="font-headline text-xs font-bold uppercase tracking-[0.2em] text-outline">SECURE_CHANNELS</h2>
+</div>
+<div class="space-y-3">
+<!-- Chat Item 1 -->
+<div class="flex items-center gap-4 p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container-high transition-all duration-300 cursor-pointer group">
+<div class="relative flex-shrink-0">
+<img alt="user avatar" class="w-12 h-12 rounded-xl object-cover border border-outline-variant/20" data-alt="futuristic urban scout with tactical gear and neon orange accents in a rainy cityscape" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBwkfiUFyAdGHThnpJAJNJUqeinDTW9pCp-mJq8_7mcKj5EYiJ-w0N1Nd8xKCwPYqUX-FkcHwU6nMDWvG9aICgVdDKSMxhQC0bVlJjC_Itv56UxBD3VuwkTvWNxBLNKqPtqEfpk4D282eR0-j1qbjf1Lg_sNGvdtTtyI5BvSW2gg7IMbK4ZtdgqaJDoPElNqtXePOnXhpsZLWp1e9HWYB0R6jghxB2RWe-R1HkvMrGbGXYq5hmDyz_IZSH1koPsN0imNVDhnHjj-pw"/>
+</div>
+<div class="flex-grow min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<h3 class="font-headline text-sm font-semibold tracking-tight text-on-surface">Kael_Systems</h3>
+<span class="font-label text-[9px] uppercase tracking-widest text-outline">14:02 // UTC</span>
+</div>
+<p class="font-body text-xs text-outline truncate pr-8">The encrypted payload has been deployed. Waiting for extraction...</p>
+</div>
+<div class="flex-shrink-0 flex flex-col items-end gap-2">
+<div class="w-2 h-2 rounded-full bg-primary-container cyber-glow-primary shadow-[0_0_8px_rgba(0,240,255,0.4)]"></div>
+<span class="px-1.5 py-0.5 rounded-full bg-primary-container/10 text-primary-container font-label text-[9px] font-bold">2</span>
+</div>
+</div>
+<!-- Chat Item 2 -->
+<div class="flex items-center gap-4 p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container-high transition-all duration-300 cursor-pointer">
+<div class="relative flex-shrink-0">
+<img alt="user avatar" class="w-12 h-12 rounded-xl object-cover border border-outline-variant/20" data-alt="elegant tech-noir female portrait with bioluminescent patterns on skin and dark obsidian armor" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA1U1KPMUeDegHwH167ZRIiYATGwoLRHkJ6BwhxMrC3pcTmvCG1XUhxTtzfpdiPiz11-HtztLhiyBf-x5WL0hbPMomXkQa8xVy9-WAlGwOLjwfZ4hoKIo12LdD5qrx88rwUbm4Vfq8hJNmw42vPnQ7EjaKd32CYXQGGuaUHwZqIGtIvNm9T7Y9w5rAl8pw1E2KsbPubmMiiD6Jc7JwMamqIZLjwMpgBuA2sAh8FQK-zNWjvt4s6pQ7zPLACO1FN9C3xJoKQUPqSiU4"/>
+</div>
+<div class="flex-grow min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<h3 class="font-headline text-sm font-semibold tracking-tight text-on-surface">Lyra_Vector</h3>
+<span class="font-label text-[9px] uppercase tracking-widest text-outline">09:15 // UTC</span>
+</div>
+<p class="font-body text-xs text-outline truncate pr-8">Meeting at the sub-level 4 void sector tonight.</p>
+</div>
+<div class="flex-shrink-0">
+<span class="material-symbols-outlined text-outline/30 text-sm" data-icon="done_all">done_all</span>
+</div>
+</div>
+<!-- Chat Item 3 -->
+<div class="flex items-center gap-4 p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container-high transition-all duration-300 cursor-pointer">
+<div class="relative flex-shrink-0">
+<div class="w-12 h-12 rounded-xl bg-surface-container-high flex items-center justify-center border border-outline-variant/20">
+<span class="material-symbols-outlined text-tertiary-container" data-icon="groups">groups</span>
+</div>
+</div>
+<div class="flex-grow min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<h3 class="font-headline text-sm font-semibold tracking-tight text-on-surface">VOID_RUNNERS [G]</h3>
+<span class="font-label text-[9px] uppercase tracking-widest text-outline">YESTERDAY</span>
+</div>
+<p class="font-body text-xs text-on-surface/80 truncate pr-8"><span class="text-tertiary-container font-medium">Ghost:</span> Check the latest protocol updates.</p>
+</div>
+</div>
+<!-- Chat Item 4 -->
+<div class="flex items-center gap-4 p-4 rounded-2xl bg-surface-container-low hover:bg-surface-container-high transition-all duration-300 cursor-pointer">
+<div class="relative flex-shrink-0">
+<img alt="user avatar" class="w-12 h-12 rounded-xl object-cover border border-outline-variant/20 opacity-50 grayscale" data-alt="heavily distorted digital silhouette with static and noise effects representing an anonymous user" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCoMMA2JWPGfVPEaL_J54u-kf9Rp1IMjOUTr1cYf4pgAS-gIM0Hh3oHJCr4X_48m9t-PXBJqwGfkHaAWlD0uyfwlKl6FUwLEVyiBiJbzp-ikalRTj79akoYrS8keQOgemiL93582jFw6ayd6IGswmjTM7tXMTITOZ4RoNqxrkJ4K3Vw_qp1-EZdsRQA5CH0DVFa20fBxYy_IWPE8RIVD45lHFXgNMOoayYPbyNpz7jLzzQkNHexWKhK-4FRpz8Db-KIsprZ4UzNUzM"/>
+</div>
+<div class="flex-grow min-w-0">
+<div class="flex justify-between items-start mb-0.5">
+<h3 class="font-headline text-sm font-semibold tracking-tight text-outline">Unknown_Entity</h3>
+<span class="font-label text-[9px] uppercase tracking-widest text-outline/40">MAR 12</span>
+</div>
+<p class="font-body text-xs text-outline/40 truncate pr-8 italic">Transmission ended...</p>
+</div>
+</div>
+</div>
+</section>
+</main>
+<!-- FAB for New Chat -->
+<button class="fixed bottom-24 right-6 w-14 h-14 rounded-2xl bg-gradient-to-br from-primary-fixed-dim to-primary-container text-on-primary-fixed flex items-center justify-center shadow-[0_0_20px_rgba(0,240,255,0.4)] active:scale-95 transition-transform duration-200 z-50">
+<span class="material-symbols-outlined" data-icon="add_comment" style="font-variation-settings: 'FILL' 1;">add_comment</span>
+</button>
+<!-- BottomNavBar -->
+<nav class="fixed bottom-0 left-0 w-full bg-[#131314]/80 backdrop-blur-2xl flex justify-around items-center px-4 py-3 pb-safe z-50 rounded-t-2xl shadow-[0px_0px_40px_rgba(0,240,255,0.04)]">
+<a class="flex flex-col items-center justify-center bg-[#00F0FF]/10 text-[#00F0FF] rounded-xl p-3 shadow-[0_0_10px_rgba(0,240,255,0.2)] transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="home" style="font-variation-settings: 'FILL' 1;">home</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#E5E2E3]/50 p-3 hover:text-[#00F0FF] transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="contacts">contacts</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#E5E2E3]/50 p-3 hover:text-[#00F0FF] transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="bookmark">bookmark</span>
+</a>
+<a class="flex flex-col items-center justify-center text-[#E5E2E3]/50 p-3 hover:text-[#00F0FF] transition-colors" href="#">
+<span class="material-symbols-outlined" data-icon="person">person</span>
+</a>
+</nav>
+</body></html>

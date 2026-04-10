@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&amp;family=Inter:wght@300;400;500;600&amp;family=Manrope:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            "colors": {
+                    "surface-container-high": "#2a2a2b",
+                    "tertiary": "#fff2fd",
+                    "surface-container-highest": "#353436",
+                    "secondary": "#b0c6ff",
+                    "tertiary-fixed-dim": "#ecb2ff",
+                    "surface-container-lowest": "#0e0e0f",
+                    "surface-variant": "#353436",
+                    "on-error": "#690005",
+                    "tertiary-fixed": "#f8d8ff",
+                    "surface-tint": "#00dbe9",
+                    "primary-fixed-dim": "#00dbe9",
+                    "on-tertiary-fixed-variant": "#74009f",
+                    "on-background": "#e5e2e3",
+                    "tertiary-container": "#f4ccff",
+                    "on-secondary-fixed": "#001945",
+                    "surface-container": "#201f20",
+                    "error-container": "#93000a",
+                    "primary-container": "#00f0ff",
+                    "inverse-surface": "#e5e2e3",
+                    "surface": "#131314",
+                    "on-surface-variant": "#b9cacb",
+                    "secondary-container": "#568dff",
+                    "on-tertiary-fixed": "#320047",
+                    "surface-bright": "#3a393a",
+                    "inverse-primary": "#006970",
+                    "secondary-fixed-dim": "#b0c6ff",
+                    "on-tertiary": "#520071",
+                    "on-tertiary-container": "#9900d0",
+                    "error": "#ffb4ab",
+                    "primary-fixed": "#7df4ff",
+                    "primary": "#dbfcff",
+                    "on-primary-fixed-variant": "#004f54",
+                    "on-primary": "#00363a",
+                    "outline-variant": "#3b494b",
+                    "inverse-on-surface": "#313031",
+                    "on-secondary-fixed-variant": "#00429c",
+                    "on-secondary-container": "#002661",
+                    "on-primary-container": "#006970",
+                    "surface-dim": "#131314",
+                    "on-surface": "#e5e2e3",
+                    "on-primary-fixed": "#002022",
+                    "secondary-fixed": "#d9e2ff",
+                    "background": "#131314",
+                    "outline": "#849495",
+                    "on-error-container": "#ffdad6",
+                    "surface-container-low": "#1c1b1c",
+                    "on-secondary": "#002d6f"
+            },
+            "borderRadius": {
+                    "DEFAULT": "0.25rem",
+                    "lg": "0.5rem",
+                    "xl": "0.75rem",
+                    "full": "9999px"
+            },
+            "fontFamily": {
+                    "headline": ["Space Grotesk"],
+                    "body": ["Inter"],
+                    "label": ["Manrope"]
+            }
+          },
+        },
+      }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .obsidian-glow {
+            box-shadow: 0 0 60px -15px rgba(0, 240, 255, 0.15);
+        }
+        .energy-pulse {
+            background: radial-gradient(circle at center, rgba(0, 240, 255, 0.08) 0%, transparent 70%);
+        }
+        @keyframes pulse-soft {
+            0%, 100% { opacity: 0.4; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+        .animate-pulse-soft {
+            animation: pulse-soft 4s ease-in-out infinite;
+        }
+        @keyframes loading-bar {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(400%); }
+        }
+        .loading-animation {
+            animation: loading-bar 2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+        }
+    </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head>
+<body class="bg-surface-dim text-on-surface font-body selection:bg-primary-container selection:text-on-primary-container overflow-hidden">
+<main class="relative flex flex-col items-center justify-center min-h-screen w-full overflow-hidden">
+<div class="absolute inset-0 z-0 pointer-events-none overflow-hidden">
+<div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] energy-pulse animate-pulse-soft"></div>
+<div class="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/dark-matter.png')] opacity-10 mix-blend-overlay" data-alt="subtle dark technical texture with microscopic patterns for a premium futuristic feel"></div>
+</div>
+<div class="relative z-10 flex flex-col items-center justify-center">
+<div class="mb-2">
+<span class="font-label text-primary-container text-[10px] tracking-[0.4em] uppercase opacity-60">SYSTEM ENCRYPTED</span>
+</div>
+<h1 class="font-headline text-6xl md:text-8xl font-bold tracking-tighter text-on-surface obsidian-glow relative group">
+<span class="relative z-10">STO OPEED</span>
+<span class="absolute -inset-1 blur-2xl bg-primary-container/10 opacity-50 rounded-full"></span>
+</h1>
+<div class="mt-8 flex items-center space-x-4 opacity-40">
+<div class="h-[1px] w-8 bg-gradient-to-r from-transparent to-outline-variant"></div>
+<span class="font-label text-[10px] tracking-[0.3em] uppercase">The Obsidian Lens</span>
+<div class="h-[1px] w-8 bg-gradient-to-l from-transparent to-outline-variant"></div>
+</div>
+</div>
+<footer class="absolute bottom-12 w-full flex flex-col items-center gap-10 z-20">
+<div class="w-48 h-[2px] bg-surface-container-highest relative overflow-hidden rounded-full">
+<div class="absolute top-0 left-0 h-full w-1/4 bg-primary-container loading-animation shadow-[0_0_10px_rgba(0,240,255,0.5)]"></div>
+</div>
+<div class="flex flex-col items-center space-y-2">
+<p class="font-label text-[10px] tracking-[0.2em] text-on-surface-variant/60 uppercase">
+                    Created by <span class="text-on-surface font-medium">MelsonBacuen</span>
+</p>
+<div class="flex items-center gap-3 opacity-30">
+<span class="material-symbols-outlined text-[14px]">terminal</span>
+<span class="font-label text-[8px] tracking-[0.1em]">VER: 0.9.4.ALPHA</span>
+</div>
+</div>
+</footer>
+<div class="absolute top-8 left-8 z-20 opacity-20">
+<div class="flex flex-col space-y-1">
+<div class="w-1 h-1 bg-primary-container rounded-full"></div>
+<div class="w-1 h-4 bg-surface-container-highest rounded-full"></div>
+</div>
+</div>
+<div class="absolute bottom-8 right-8 z-20 opacity-20 transform rotate-180">
+<div class="flex flex-col space-y-1">
+<div class="w-1 h-1 bg-secondary-container rounded-full"></div>
+<div class="w-1 h-4 bg-surface-container-highest rounded-full"></div>
+</div>
+</div>
+</main>
+</body></html>

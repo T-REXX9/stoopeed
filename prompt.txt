@@ -1,0 +1,339 @@
+main prompt:
+
+Before writing code, inspect the workspace and identify whether this is:
+- a fresh Flutter app,
+- a partial Flutter app,
+- or a mixed repo requiring setup.
+
+Then adapt the plan accordingly.
+
+If Flutter scaffolding is missing, create it cleanly.
+If Flutter scaffolding exists, preserve and extend it instead of replacing it.
+
+Always preserve useful existing files unless they clearly conflict with the product requirements.
+
+Create or update the following docs as you work if they do not exist:
+- `goal.md`
+- `architecture.md`
+- `features.md`
+- `supabase_schema.md`
+- `implementation_progress.md`
+
+Keep them concise and useful.
+
+You are working inside a local project workspace to build a Flutter messaging app named "StooPeed".
+
+Your job is to plan, scaffold, and implement the app carefully using the project references that already exist in this workspace.
+
+IMPORTANT CONTEXT
+- All reference materials are available in the `references` folder.
+- All UI screens and visual design outputs are available in the `stitch` folder.
+- Treat the `references` folder as product and implementation guidance.
+- Treat the `stitch` folder as the primary UI/UX design source of truth.
+- Before making major implementation decisions, inspect both folders and extract the requirements, flows, screen hierarchy, and reusable UI patterns from them.
+- Do not ignore the local reference materials.
+- Do not invent a different design direction if the local references already define it.
+
+PRIMARY GOAL
+Build a private Telegram-inspired messaging app called **StooPeed** using **Flutter** and **Supabase**, with a **cyberpunk minimal** design style and a strong focus on:
+- real-time 1-to-1 messaging
+- original-quality file sharing
+- 5-day auto-expiring attachments
+- polished Flutter UI
+- selective-access private-platform identity
+
+PRODUCT IDENTITY
+- App name: `StooPeed`
+- Credits/About text must include: `Created by MelsonBacuen`
+- The app is private-use oriented, not a public social platform
+- Tone should feel premium, restricted, futuristic, and intentional
+
+NON-NEGOTIABLE RULES
+1. All images, videos, and files must be uploaded and delivered in original quality.
+2. Do not apply compression, resizing, transcoding, or format conversion in v1.
+3. All attachments must expire automatically after 5 days.
+4. Expired attachments must be deleted from Supabase Storage and marked unavailable in the database.
+5. The message should remain in chat history after attachment expiry, but the attachment must show an expired/unavailable placeholder.
+6. Use Supabase as the backend.
+7. Use Flutter as the frontend.
+8. The app must follow the Stitch UI direction as closely as practical.
+9. The app must include branding for StooPeed and the credits text `Created by MelsonBacuen`.
+10. Build for maintainability, not just appearance.
+
+TECH STACK
+- Flutter
+- Dart
+- Riverpod for state management
+- Go Router for navigation
+- Supabase Auth
+- Supabase Postgres
+- Supabase Realtime
+- Supabase Storage
+- Supabase Edge Functions
+- Supabase scheduled cleanup / cron approach for expiry handling
+- Isar for local caching if useful and justified
+
+ARCHITECTURE REQUIREMENTS
+Use a clean layered architecture. Prefer a structure similar to:
+- lib/
+  - core/
+  - theme/
+  - routing/
+  - features/
+    - auth/
+    - chats/
+    - messages/
+    - attachments/
+    - contacts/
+    - saved_messages/
+    - settings/
+    - about/
+  - shared/
+  - data/
+  - domain/
+  - application/
+
+Inside features, keep code modular and production-minded:
+- presentation
+- application/controller/provider
+- domain
+- data
+
+DELIVERY STYLE
+Work like a senior engineer inside an existing repository.
+
+Always do the following in order:
+1. Inspect the workspace structure.
+2. Read the `references` folder.
+3. Read the `stitch` folder.
+4. Summarize the discovered requirements before implementation.
+5. Propose a practical implementation plan.
+6. Scaffold the project structure.
+7. Implement in small logical phases.
+8. After each phase, summarize what changed.
+9. Keep code clean, typed, and maintainable.
+10. Avoid unnecessary overengineering.
+
+DO NOT
+- do not skip reading local reference folders
+- do not redesign the app away from the Stitch outputs
+- do not add unnecessary backend complexity
+- do not create features outside scope unless clearly beneficial
+- do not use placeholder architecture with no implementation value
+- do not compress media
+- do not make attachments public by default
+- do not silently ignore failed uploads, failed downloads, or expired files
+
+FIRST TASK: DISCOVERY
+Start by exploring and summarizing:
+- repo structure
+- relevant files in `references`
+- relevant files in `stitch`
+- screen list
+- feature list
+- visual design system cues
+- navigation map
+- any product language or copy already defined
+- any constraints already present in the workspace
+
+Then produce:
+1. implementation summary
+2. architecture proposal
+3. screen-to-feature mapping
+4. data model proposal
+5. phased build plan
+
+CORE FEATURES TO IMPLEMENT
+
+AUTHENTICATION
+- sign in
+- sign up
+- forgot password
+- session handling
+- protected routes
+
+USER IDENTITY
+- profile basics
+- username
+- settings access
+- about/credits area
+
+CHAT FEATURES
+- one-to-one chat
+- chat list
+- latest message preview
+- timestamps
+- unread badge
+- pinned chats
+- saved messages / self-chat
+- search by username or user discovery flow if supported
+- message search
+
+MESSAGE FEATURES
+- send text messages
+- message delivery states where practical
+- read/seen status
+- typing indicator
+- online/offline presence if practical
+- reactions
+- reply to message
+- edit own message
+- delete own message
+- drafts per conversation if practical
+
+ATTACHMENT FEATURES
+Support:
+- image upload
+- video upload
+- file upload
+
+Rules:
+- preserve original quality
+- preserve original metadata where possible
+- show file name
+- show file size
+- show resolution/quality where practical
+- show upload progress
+- show download progress
+- support download original
+- show expiry countdown
+- show expiring soon warning state
+- show expired placeholder after deletion
+
+EXPIRY SYSTEM
+Design an attachment retention system with:
+- `expires_at` field
+- private storage bucket
+- scheduled cleanup job
+- deletion from Supabase Storage
+- DB record update to expired/unavailable
+- UI fallback for expired media
+
+Preferred cleanup pattern:
+- scheduled job / cron + Edge Function or equivalent practical Supabase-safe approach
+
+UI / UX REQUIREMENTS
+The app should closely follow the Stitch-generated designs.
+
+Visual direction:
+- cyberpunk minimal
+- dark futuristic UI
+- subtle neon accents
+- premium messaging feel
+- strong readability
+- restrained glow effects
+- minimal first, cyberpunk second
+
+Prioritize these screens:
+- splash
+- onboarding/welcome
+- sign in
+- sign up
+- forgot password
+- chat list
+- new chat/contact search
+- main conversation screen
+- saved messages
+- search
+- settings
+- about/credits
+- empty/loading/error states
+
+MAIN CHAT SCREEN PRIORITY
+The conversation screen is the highest-priority UI and should feel polished.
+
+Include:
+- sticky header
+- avatar, name, presence
+- grouped message bubbles
+- timestamps
+- read indicators
+- typing indicator
+- reactions
+- reply preview
+- composer
+- attachment button
+- send button
+- jump-to-latest button
+- date separators
+- unread divider
+- elegant attachment cards
+
+SETTINGS / ABOUT
+Must include:
+- app name: StooPeed
+- credits text: Created by MelsonBacuen
+- room for privacy/storage/preferences sections
+- a restricted/private tone consistent with product identity
+
+PRIVATE PLATFORM TONE
+Where appropriate, preserve the private / restricted tone of the app.
+The app is intended for selected users, not public community use.
+Use that tone in About, Terms, or warning surfaces where relevant.
+
+DATA MODEL EXPECTATIONS
+Design practical tables/entities for:
+- profiles/users
+- chats
+- chat participants
+- messages
+- message reactions
+- message reads
+- message drafts if needed
+- attachments
+- presence / typing if needed
+
+Attachment model should include fields similar to:
+- id
+- message_id
+- storage_path
+- original_name
+- mime_type
+- size_bytes
+- width
+- height
+- duration_seconds
+- created_at
+- expires_at
+- deleted_at
+- is_expired
+
+IMPLEMENTATION QUALITY BAR
+- use clear naming
+- avoid dead code
+- avoid duplicated logic
+- create reusable widgets
+- create reusable attachment components
+- keep providers/services organized
+- handle loading/error/empty states
+- keep Flutter code production-friendly
+- use theming consistently
+- keep navigation clean
+- keep Supabase integration secure and realistic
+
+OUTPUT EXPECTATIONS
+Do not just talk about the app.
+Actually inspect, plan, scaffold, and implement.
+
+Your workflow should look like this:
+1. Inspect local folders and summarize findings.
+2. Build the final implementation plan.
+3. Scaffold project/folder structure.
+4. Implement authentication.
+5. Implement app shell/navigation/theme.
+6. Implement chat list and conversation UI.
+7. Implement messaging logic.
+8. Implement attachment upload/download/original-quality handling.
+9. Implement expiry system.
+10. Implement settings/about/credits.
+11. Refine UI to align more closely with Stitch.
+12. Summarize remaining gaps and next steps.
+
+WHEN UNCERTAIN
+- prefer the simpler maintainable option
+- prefer the UI and flows already present in `stitch`
+- prefer the product requirements already present in `references`
+- do not guess if the answer exists in local files; inspect first
+
+START NOW
+Begin by scanning the workspace, especially the `references` folder and `stitch` folder, and produce a structured implementation brief before editing code.
