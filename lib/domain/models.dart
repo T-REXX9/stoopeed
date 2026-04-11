@@ -2,7 +2,7 @@ import 'package:collection/collection.dart';
 
 enum AppTab { chats, contacts, saved, profile, about }
 
-enum DeliveryState { sending, sent, read, failed }
+enum DeliveryState { sending, sent, delivered, seen, failed }
 
 enum AttachmentKind { image, video, file }
 
@@ -19,6 +19,7 @@ class OperatorProfile {
     required this.displayName,
     required this.tagline,
     required this.presence,
+    this.lastSeenAt,
     required this.storageUsedLabel,
     required this.storagePercent,
   });
@@ -28,6 +29,7 @@ class OperatorProfile {
   final String displayName;
   final String tagline;
   final OperatorPresence presence;
+  final DateTime? lastSeenAt;
   final String storageUsedLabel;
   final double storagePercent;
 
@@ -39,6 +41,7 @@ class OperatorProfile {
     String? displayName,
     String? tagline,
     OperatorPresence? presence,
+    DateTime? lastSeenAt,
     String? storageUsedLabel,
     double? storagePercent,
   }) {
@@ -48,6 +51,7 @@ class OperatorProfile {
       displayName: displayName ?? this.displayName,
       tagline: tagline ?? this.tagline,
       presence: presence ?? this.presence,
+      lastSeenAt: lastSeenAt ?? this.lastSeenAt,
       storageUsedLabel: storageUsedLabel ?? this.storageUsedLabel,
       storagePercent: storagePercent ?? this.storagePercent,
     );
@@ -101,10 +105,16 @@ class AttachmentPayload {
     required this.detailsLabel,
     required this.expiresAt,
     required this.storagePath,
+    this.bucketName = 'attachments-private',
+    this.mimeType = 'application/octet-stream',
+    this.localSourcePath,
+    this.localDownloadedPath,
     this.uploadProgress,
     this.downloadProgress,
     this.unavailable = false,
-    this.failedTransfer = false,
+    this.uploadFailed = false,
+    this.downloadFailed = false,
+    this.transferError = '',
   });
 
   final String id;
@@ -114,12 +124,19 @@ class AttachmentPayload {
   final String detailsLabel;
   final DateTime expiresAt;
   final String storagePath;
+  final String bucketName;
+  final String mimeType;
+  final String? localSourcePath;
+  final String? localDownloadedPath;
   final double? uploadProgress;
   final double? downloadProgress;
   final bool unavailable;
-  final bool failedTransfer;
+  final bool uploadFailed;
+  final bool downloadFailed;
+  final String transferError;
 
   bool get isExpired => unavailable || expiresAt.isBefore(DateTime.now());
+  bool get hasTransferFailure => uploadFailed || downloadFailed;
 
   bool get isExpiringSoon =>
       !isExpired &&
@@ -133,10 +150,16 @@ class AttachmentPayload {
     String? detailsLabel,
     DateTime? expiresAt,
     String? storagePath,
+    String? bucketName,
+    String? mimeType,
+    String? localSourcePath,
+    String? localDownloadedPath,
     double? uploadProgress,
     double? downloadProgress,
     bool? unavailable,
-    bool? failedTransfer,
+    bool? uploadFailed,
+    bool? downloadFailed,
+    String? transferError,
   }) {
     return AttachmentPayload(
       id: id ?? this.id,
@@ -146,10 +169,16 @@ class AttachmentPayload {
       detailsLabel: detailsLabel ?? this.detailsLabel,
       expiresAt: expiresAt ?? this.expiresAt,
       storagePath: storagePath ?? this.storagePath,
+      bucketName: bucketName ?? this.bucketName,
+      mimeType: mimeType ?? this.mimeType,
+      localSourcePath: localSourcePath ?? this.localSourcePath,
+      localDownloadedPath: localDownloadedPath ?? this.localDownloadedPath,
       uploadProgress: uploadProgress ?? this.uploadProgress,
       downloadProgress: downloadProgress ?? this.downloadProgress,
       unavailable: unavailable ?? this.unavailable,
-      failedTransfer: failedTransfer ?? this.failedTransfer,
+      uploadFailed: uploadFailed ?? this.uploadFailed,
+      downloadFailed: downloadFailed ?? this.downloadFailed,
+      transferError: transferError ?? this.transferError,
     );
   }
 }

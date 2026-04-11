@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -176,6 +177,11 @@ class DemoAppState {
 class AppController extends Notifier<DemoAppState> {
   final _uuid = const Uuid();
   StreamSubscription<AuthState>? _authSubscription;
+  RealtimeChannel? _workspaceChannel;
+  final Map<String, RealtimeChannel> _typingChannels = {};
+  final Map<String, Timer> _typingBroadcastTimers = {};
+  final Map<String, Timer> _typingVisibilityTimers = {};
+  Timer? _workspaceRefreshTimer;
 
   @override
   DemoAppState build() {
@@ -196,6 +202,7 @@ class AppController extends Notifier<DemoAppState> {
             tagline:
                 'Authenticated Supabase operator linked to the StooPeed project.',
             presence: OperatorPresence.online,
+            lastSeenAt: DateTime.now(),
             storageUsedLabel: '0 GB / 50 GB',
             storagePercent: 0,
           );
@@ -225,7 +232,12 @@ class AppController extends Notifier<DemoAppState> {
       moderationSearchQuery: '',
     );
 
-    ref.onDispose(() => _authSubscription?.cancel());
+    ref.onDispose(() {
+      _authSubscription?.cancel();
+      _disposeRealtime();
+      _disposeTypingTimers();
+      _workspaceRefreshTimer?.cancel();
+    });
 
     if (AppEnvironment.supabaseEnabled) {
       _authSubscription = Supabase.instance.client.auth.onAuthStateChange
@@ -326,8 +338,9 @@ class AppController extends Notifier<DemoAppState> {
     final normalizedUsername = username?.trim() ?? '';
 
     try {
-      final response = await Supabase.instance.client.functions.invoke(
-        'request-signup',
+      final response = await _invokeFunctionWithFallback(
+        primaryName: 'request-signup',
+        fallbackName: 'request_signup',
         body: {
           'email': email.trim(),
           'password': password,
@@ -357,6 +370,9 @@ class AppController extends Notifier<DemoAppState> {
   }
 
   Future<void> signOut() async {
+    await updateOwnPresence(OperatorPresence.offline);
+    _disposeRealtime();
+    _disposeTypingTimers();
     if (AppEnvironment.supabaseEnabled) {
       await Supabase.instance.client.auth.signOut();
     }
@@ -366,6 +382,10 @@ class AppController extends Notifier<DemoAppState> {
       accountRole: AccountRole.member,
       moderationStatus: ModerationStatus.approved,
       currentUserId: currentOperatorId,
+      chats: const [],
+      messagesByChat: const {},
+      recentContacts: const [],
+      suggestedContacts: const [],
       moderationUsers: const [],
       draftsByChat: const {},
       chatSearchQuery: '',
@@ -451,11 +471,18 @@ class AppController extends Notifier<DemoAppState> {
       (item) => item.copyWith(deliveryState: DeliveryState.sent),
     );
 
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    await Future<void>.delayed(const Duration(milliseconds: 500));
     _updateMessage(
       chatId,
       message.id,
-      (item) => item.copyWith(deliveryState: DeliveryState.read),
+      (item) => item.copyWith(deliveryState: DeliveryState.delivered),
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 700));
+    _updateMessage(
+      chatId,
+      message.id,
+      (item) => item.copyWith(deliveryState: DeliveryState.seen),
     );
 
     if (chatId != savedMessagesChatId) {
@@ -463,57 +490,291 @@ class AppController extends Notifier<DemoAppState> {
     }
   }
 
-  Future<void> sendAttachment(String chatId, AttachmentKind kind) async {
+  Future<void> sendAttachment(
+    String chatId, {
+    required AttachmentKind kind,
+    required Uint8List bytes,
+    required String fileName,
+    required int sizeBytes,
+    required String mimeType,
+    String? localSourcePath,
+    Map<String, dynamic> metadata = const {},
+  }) async {
     final stamp = DateTime.now();
-    final attachment = _draftAttachment(kind, stamp);
+    final attachment = _draftAttachment(
+      kind,
+      stamp,
+      fileName: fileName,
+      sizeBytes: sizeBytes,
+      mimeType: mimeType,
+      localSourcePath: localSourcePath,
+      metadata: metadata,
+    );
     final message = MessageEntry(
-      id: _uuid.v4(),
+      id: 'local_${_uuid.v4()}',
       chatId: chatId,
       senderId: state.currentUserId,
-      body: 'Original-quality ${kind.name} uplink initiated.',
+      body: '',
       sentAt: stamp,
       deliveryState: DeliveryState.sending,
-      attachment: attachment.copyWith(uploadProgress: 0.16),
+      attachment: attachment.copyWith(uploadProgress: 0.08),
     );
 
     _appendMessage(chatId, message);
 
-    for (final progress in [0.35, 0.64, 0.88, 1.0]) {
-      await Future<void>.delayed(const Duration(milliseconds: 320));
+    if (!AppEnvironment.supabaseEnabled || !state.isAuthenticated) {
+      for (final progress in [0.35, 0.64, 0.88, 1.0]) {
+        await Future<void>.delayed(const Duration(milliseconds: 320));
+        _updateMessage(
+          chatId,
+          message.id,
+          (item) => item.copyWith(
+            attachment: item.attachment?.copyWith(uploadProgress: progress),
+            deliveryState: progress >= 1
+                ? DeliveryState.delivered
+                : DeliveryState.sending,
+          ),
+        );
+      }
+
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      _updateMessage(
+        chatId,
+        message.id,
+        (item) => item.copyWith(deliveryState: DeliveryState.seen),
+      );
+      return;
+    }
+
+    try {
       _updateMessage(
         chatId,
         message.id,
         (item) => item.copyWith(
-          attachment: item.attachment?.copyWith(uploadProgress: progress),
-          deliveryState: progress >= 1
-              ? DeliveryState.sent
-              : DeliveryState.sending,
+          attachment: item.attachment?.copyWith(
+            uploadProgress: 0.18,
+            uploadFailed: false,
+            transferError: '',
+          ),
+        ),
+      );
+
+      await Supabase.instance.client.storage
+          .from(attachment.bucketName)
+          .uploadBinary(
+            attachment.storagePath,
+            bytes,
+            fileOptions: FileOptions(contentType: mimeType, upsert: false),
+          );
+
+      _updateMessage(
+        chatId,
+        message.id,
+        (item) => item.copyWith(
+          attachment: item.attachment?.copyWith(uploadProgress: 0.78),
+        ),
+      );
+
+      final remoteMessage = await _insertRemoteAttachmentMessage(
+        chatId,
+        attachment: attachment.copyWith(uploadProgress: 1),
+        metadata: metadata,
+      );
+
+      _removeMessage(chatId, message.id);
+      _appendMessage(chatId, remoteMessage);
+    } catch (error, stackTrace) {
+      debugPrint('Attachment upload failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _updateMessage(
+        chatId,
+        message.id,
+        (item) => item.copyWith(
+          deliveryState: DeliveryState.failed,
+          attachment: item.attachment?.copyWith(
+            uploadProgress: 0,
+            uploadFailed: true,
+            transferError: error.toString(),
+          ),
         ),
       );
     }
-
-    await Future<void>.delayed(const Duration(milliseconds: 800));
-    _updateMessage(
-      chatId,
-      message.id,
-      (item) => item.copyWith(deliveryState: DeliveryState.read),
-    );
   }
 
-  Future<void> startDownload(String chatId, String messageId) async {
+  Future<void> retryAttachmentUpload(String chatId, String messageId) async {
     final message = state.messagesFor(chatId).byId(messageId);
     final attachment = message?.attachment;
-    if (attachment == null || attachment.isExpired) return;
+    final sourcePath = attachment?.localSourcePath;
+    if (message == null || attachment == null || sourcePath == null) return;
 
-    for (final progress in [0.15, 0.42, 0.78, 1.0]) {
-      await Future<void>.delayed(const Duration(milliseconds: 280));
+    final file = File(sourcePath);
+    if (!await file.exists()) {
       _updateMessage(
         chatId,
         messageId,
         (item) => item.copyWith(
-          attachment: item.attachment?.copyWith(downloadProgress: progress),
+          deliveryState: DeliveryState.failed,
+          attachment: item.attachment?.copyWith(
+            uploadFailed: true,
+            transferError: 'Original file is no longer available on this device.',
+          ),
         ),
       );
+      return;
+    }
+
+    final bytes = await file.readAsBytes();
+    _removeMessage(chatId, messageId);
+    await sendAttachment(
+      chatId,
+      kind: attachment.kind,
+      bytes: bytes,
+      fileName: attachment.fileName,
+      sizeBytes: bytes.length,
+      mimeType: attachment.mimeType,
+      localSourcePath: sourcePath,
+    );
+  }
+
+  Future<String?> startDownload(String chatId, String messageId) async {
+    final message = state.messagesFor(chatId).byId(messageId);
+    final attachment = message?.attachment;
+    if (attachment == null || attachment.isExpired) return null;
+
+    if (attachment.localDownloadedPath case final existingPath?
+        when existingPath.isNotEmpty && await File(existingPath).exists()) {
+      return existingPath;
+    }
+
+    if (!AppEnvironment.supabaseEnabled || !state.isAuthenticated) {
+      for (final progress in [0.15, 0.42, 0.78, 1.0]) {
+        await Future<void>.delayed(const Duration(milliseconds: 280));
+        _updateMessage(
+          chatId,
+          messageId,
+          (item) => item.copyWith(
+            attachment: item.attachment?.copyWith(downloadProgress: progress),
+          ),
+        );
+      }
+      return null;
+    }
+
+    try {
+      _updateMessage(
+        chatId,
+        messageId,
+        (item) => item.copyWith(
+          attachment: item.attachment?.copyWith(
+            downloadProgress: 0.18,
+            downloadFailed: false,
+            transferError: '',
+          ),
+        ),
+      );
+
+      final bytes = await Supabase.instance.client.storage
+          .from(attachment.bucketName)
+          .download(attachment.storagePath);
+      final outputPath = await _persistDownloadedFile(attachment, bytes);
+
+      _updateMessage(
+        chatId,
+        messageId,
+        (item) => item.copyWith(
+          attachment: item.attachment?.copyWith(
+            downloadProgress: 1,
+            localDownloadedPath: outputPath,
+            downloadFailed: false,
+            transferError: '',
+          ),
+        ),
+      );
+      return outputPath;
+    } catch (error, stackTrace) {
+      debugPrint('Attachment download failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _updateMessage(
+        chatId,
+        messageId,
+        (item) => item.copyWith(
+          attachment: item.attachment?.copyWith(
+            downloadProgress: 0,
+            downloadFailed: true,
+            transferError: error.toString(),
+          ),
+        ),
+      );
+      return null;
+    }
+  }
+
+  /// Search all users in Supabase database
+  Future<List<ContactSuggestion>> searchUsersDatabase(String query) async {
+    if (query.trim().isEmpty) return [];
+    if (!AppEnvironment.supabaseEnabled) return [];
+
+    try {
+      final searchTerm = query.trim().toLowerCase();
+      final results = await Supabase.instance.client
+          .from('profiles')
+          .select(
+            'id, username, display_name, presence_status, approval_status',
+          )
+          .neq('id', state.currentUserId)
+          .eq('approval_status', 'approved')
+          .or('username.ilike.%$searchTerm%,display_name.ilike.%$searchTerm%')
+          .limit(20);
+
+      return (results as List).map((profile) {
+        return ContactSuggestion(
+          id: profile['id'] as String,
+          username: profile['username'] as String,
+          subtitle: profile['display_name'] as String? ?? '',
+          mutualCount: 0,
+          presence: _presenceFromString(profile['presence_status'] as String?),
+        );
+      }).toList();
+    } catch (e, stackTrace) {
+      debugPrint('Error searching users: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      return [];
+    }
+  }
+
+  OperatorPresence _presenceFromString(String? status) {
+    return switch (status?.toLowerCase()) {
+      'online' => OperatorPresence.online,
+      'away' => OperatorPresence.away,
+      _ => OperatorPresence.offline,
+    };
+  }
+
+  /// Create or open a direct chat and notify the recipient when needed.
+  Future<String?> createOrOpenDirectChat(String recipientId) async {
+    if (!AppEnvironment.supabaseEnabled || !state.isAuthenticated) return null;
+
+    try {
+      final response = await Supabase.instance.client.functions.invoke(
+        'send_contact_request',
+        body: {'recipient_id': recipientId},
+      );
+
+      final data = switch (response.data) {
+        final Map map => Map<String, dynamic>.from(map),
+        _ => <String, dynamic>{},
+      };
+      if (data['success'] != true) {
+        throw Exception(data['error']?.toString() ?? 'Unable to open chat.');
+      }
+
+      final chatId = data['chat_id']?.toString();
+      await refreshCurrentSession();
+      return chatId;
+    } catch (e, stackTrace) {
+      debugPrint('Error opening direct chat: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      rethrow;
     }
   }
 
@@ -627,6 +888,74 @@ class AppController extends Notifier<DemoAppState> {
     await _syncSupabaseUser(user, authenticated: true);
   }
 
+  Future<String?> retryAttachmentDownload(String chatId, String messageId) {
+    return startDownload(chatId, messageId);
+  }
+
+  Future<void> updateOwnPresence(OperatorPresence presence) async {
+    final profile = state.profiles[state.currentUserId];
+    if (profile != null) {
+      state = state.copyWith(
+        profiles: {
+          ...state.profiles,
+          state.currentUserId: profile.copyWith(
+            presence: presence,
+            lastSeenAt: DateTime.now(),
+          ),
+        },
+      );
+    }
+
+    if (!AppEnvironment.supabaseEnabled || !state.isAuthenticated) return;
+
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    try {
+      await Supabase.instance.client
+          .from('user_presence')
+          .upsert({
+            'user_id': state.currentUserId,
+            'status': presence.name,
+            'last_seen_at': nowIso,
+            'updated_at': nowIso,
+          });
+      await Supabase.instance.client
+          .from('profiles')
+          .update({'presence_status': presence.name})
+          .eq('id', state.currentUserId);
+    } catch (error, stackTrace) {
+      debugPrint('Presence update failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  void updateTypingState(String chatId, bool isTyping) {
+    if (!AppEnvironment.supabaseEnabled || !state.isAuthenticated) return;
+    final channel = _typingChannels[chatId];
+    if (channel == null) return;
+
+    _typingBroadcastTimers[chatId]?.cancel();
+    unawaited(
+      channel.sendBroadcastMessage(
+        event: 'typing',
+        payload: {'chat_id': chatId, 'user_id': state.currentUserId, 'typing': isTyping},
+      ),
+    );
+
+    if (!isTyping) return;
+    _typingBroadcastTimers[chatId] = Timer(const Duration(seconds: 2), () {
+      unawaited(
+        channel.sendBroadcastMessage(
+          event: 'typing',
+          payload: {
+            'chat_id': chatId,
+            'user_id': state.currentUserId,
+            'typing': false,
+          },
+        ),
+      );
+    });
+  }
+
   Future<void> _simulateRemoteReply(String chatId) async {
     _updateChat(chatId, (chat) => chat.copyWith(typing: true));
     await Future<void>.delayed(const Duration(milliseconds: 1200));
@@ -644,46 +973,79 @@ class AppController extends Notifier<DemoAppState> {
     _updateChat(chatId, (chat) => chat.copyWith(typing: false));
   }
 
-  AttachmentPayload _draftAttachment(AttachmentKind kind, DateTime createdAt) {
+  AttachmentPayload _draftAttachment(
+    AttachmentKind kind,
+    DateTime createdAt, {
+    required String fileName,
+    required int sizeBytes,
+    required String mimeType,
+    String? localSourcePath,
+    Map<String, dynamic> metadata = const {},
+  }) {
+    final normalizedFileName = fileName.trim().isEmpty ? 'attachment' : fileName.trim();
+    final extension = normalizedFileName.contains('.')
+        ? normalizedFileName.split('.').last.toLowerCase()
+        : switch (kind) {
+            AttachmentKind.image => 'png',
+            AttachmentKind.video => 'mp4',
+            AttachmentKind.file => 'bin',
+          };
+    final details = <String>[
+      if (metadata['width'] != null && metadata['height'] != null)
+        '${metadata['width']}x${metadata['height']}',
+      if (metadata['duration_seconds'] != null) '${metadata['duration_seconds']}s',
+      mimeType,
+    ].join(' // ');
+
+    final safeName = normalizedFileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+    final storagePath =
+        '${state.currentUserId}/${createdAt.millisecondsSinceEpoch}_${_uuid.v4()}.$extension';
+
     switch (kind) {
       case AttachmentKind.image:
         return AttachmentPayload(
           id: _uuid.v4(),
           kind: kind,
-          fileName: 'stoopeed_capture_${createdAt.millisecondsSinceEpoch}.png',
-          fileSizeLabel: '18.6 MB',
-          detailsLabel: 'PNG // 2160p // original',
+          fileName: safeName,
+          fileSizeLabel: _storageLabelForBytes(sizeBytes),
+          detailsLabel: details,
           expiresAt: createdAt.add(
             const Duration(days: AppEnvironment.attachmentRetentionDays),
           ),
-          storagePath:
-              'attachments/uploads/${createdAt.millisecondsSinceEpoch}.png',
+          storagePath: storagePath,
+          mimeType: mimeType,
+          localSourcePath: localSourcePath,
+          bucketName: AppEnvironment.attachmentsBucket,
         );
       case AttachmentKind.video:
         return AttachmentPayload(
           id: _uuid.v4(),
           kind: kind,
-          fileName: 'relay_clip_${createdAt.millisecondsSinceEpoch}.mov',
-          fileSizeLabel: '84.2 MB',
-          detailsLabel: 'MOV // 4K // original',
+          fileName: safeName,
+          fileSizeLabel: _storageLabelForBytes(sizeBytes),
+          detailsLabel: details,
           expiresAt: createdAt.add(
             const Duration(days: AppEnvironment.attachmentRetentionDays),
           ),
-          storagePath:
-              'attachments/uploads/${createdAt.millisecondsSinceEpoch}.mov',
+          storagePath: storagePath,
+          mimeType: mimeType,
+          localSourcePath: localSourcePath,
+          bucketName: AppEnvironment.attachmentsBucket,
         );
       case AttachmentKind.file:
         return AttachmentPayload(
           id: _uuid.v4(),
           kind: kind,
-          fileName: 'sealed_manifest_${createdAt.millisecondsSinceEpoch}.zip',
-          fileSizeLabel: '9.4 MB',
-          detailsLabel: 'ZIP // checksum retained',
+          fileName: safeName,
+          fileSizeLabel: _storageLabelForBytes(sizeBytes),
+          detailsLabel: details,
           expiresAt: createdAt.add(
             const Duration(days: AppEnvironment.attachmentRetentionDays),
           ),
-          storagePath:
-              'attachments/uploads/${createdAt.millisecondsSinceEpoch}.zip',
+          storagePath: storagePath,
+          mimeType: mimeType,
+          localSourcePath: localSourcePath,
+          bucketName: AppEnvironment.attachmentsBucket,
         );
     }
   }
@@ -704,8 +1066,14 @@ class AppController extends Notifier<DemoAppState> {
     MessageEntry message, {
     bool incrementUnread = false,
   }) {
-    final messages = [...state.messagesFor(chatId), message]
-      ..sort((a, b) => a.sentAt.compareTo(b.sentAt));
+    final existingMessages = [...state.messagesFor(chatId)];
+    final existingIndex = existingMessages.indexWhere((item) => item.id == message.id);
+    if (existingIndex == -1) {
+      existingMessages.add(message);
+    } else {
+      existingMessages[existingIndex] = message;
+    }
+    final messages = existingMessages..sort((a, b) => a.sentAt.compareTo(b.sentAt));
 
     final updatedMessages = {...state.messagesByChat, chatId: messages};
     final preview = message.attachment != null
@@ -729,6 +1097,17 @@ class AppController extends Notifier<DemoAppState> {
         .toList();
 
     state = state.copyWith(chats: chats, messagesByChat: updatedMessages);
+  }
+
+  void _removeMessage(String chatId, String messageId) {
+    final updated = state
+        .messagesFor(chatId)
+        .where((message) => message.id != messageId)
+        .toList();
+    state = state.copyWith(
+      messagesByChat: {...state.messagesByChat, chatId: updated},
+    );
+    _refreshChatPreview(chatId);
   }
 
   void _updateChat(
@@ -809,6 +1188,7 @@ class AppController extends Notifier<DemoAppState> {
       displayName: displayName,
       tagline: tagline,
       presence: OperatorPresence.online,
+      lastSeenAt: DateTime.now(),
       storageUsedLabel: '0 GB / 50 GB',
       storagePercent: 0,
     );
@@ -830,6 +1210,7 @@ class AppController extends Notifier<DemoAppState> {
 
     if (authenticated && moderationStatus == ModerationStatus.approved) {
       await _hydrateSupabaseWorkspace(user, currentProfile: profile);
+      await updateOwnPresence(OperatorPresence.online);
       if (accountRole == AccountRole.admin) {
         await refreshModerationUsers();
       }
@@ -909,11 +1290,216 @@ class AppController extends Notifier<DemoAppState> {
       senderId: row['sender_id']?.toString() ?? state.currentUserId,
       body: row['body']?.toString() ?? body,
       sentAt: _parseDateTime(row['created_at']) ?? DateTime.now(),
-      deliveryState: DeliveryState.sent,
+      deliveryState: DeliveryState.delivered,
       editedAt: _parseDateTime(row['edited_at']),
       deleted: row['deleted_at'] != null,
       replyPreview: replyPreview,
     );
+  }
+
+  Future<MessageEntry> _insertRemoteAttachmentMessage(
+    String chatId, {
+    required AttachmentPayload attachment,
+    Map<String, dynamic> metadata = const {},
+  }) async {
+    final messageRow = Map<String, dynamic>.from(
+      await Supabase.instance.client
+          .from('messages')
+          .insert({
+            'chat_id': chatId,
+            'sender_id': state.currentUserId,
+            'body': '',
+          })
+          .select('id, chat_id, sender_id, body, edited_at, deleted_at, created_at')
+          .single(),
+    );
+
+    final expiresAt = attachment.expiresAt.toUtc().toIso8601String();
+    final attachmentRow = Map<String, dynamic>.from(
+      await Supabase.instance.client
+          .from('attachments')
+          .insert({
+            'message_id': messageRow['id'],
+            'bucket_name': attachment.bucketName,
+            'storage_path': attachment.storagePath,
+            'kind': attachment.kind.name,
+            'original_filename': attachment.fileName,
+            'mime_type': attachment.mimeType,
+            'size_bytes': _bytesFromStorageLabel(attachment.fileSizeLabel),
+            'metadata': {
+              ...metadata,
+              'mime_type': attachment.mimeType,
+            },
+            'expires_at': expiresAt,
+          })
+          .select(
+            'id, message_id, bucket_name, storage_path, kind, original_filename, mime_type, size_bytes, metadata, availability_status, expires_at',
+          )
+          .single(),
+    );
+
+    return MessageEntry(
+      id: messageRow['id']?.toString() ?? _uuid.v4(),
+      chatId: messageRow['chat_id']?.toString() ?? chatId,
+      senderId: messageRow['sender_id']?.toString() ?? state.currentUserId,
+      body: '',
+      sentAt: _parseDateTime(messageRow['created_at']) ?? DateTime.now(),
+      deliveryState: DeliveryState.delivered,
+      attachment: _attachmentFromRow(attachmentRow).copyWith(
+        localSourcePath: attachment.localSourcePath,
+      ),
+    );
+  }
+
+  Future<FunctionResponse> _invokeFunctionWithFallback({
+    required String primaryName,
+    required String fallbackName,
+    required Map<String, dynamic> body,
+  }) async {
+    try {
+      return await Supabase.instance.client.functions.invoke(
+        primaryName,
+        body: body,
+      );
+    } on FunctionException {
+      return Supabase.instance.client.functions.invoke(
+        fallbackName,
+        body: body,
+      );
+    }
+  }
+
+  Future<String> _persistDownloadedFile(
+    AttachmentPayload attachment,
+    List<int> bytes,
+  ) async {
+    final directory = Directory(
+      '${Directory.systemTemp.path}/stoopeed_downloads',
+    );
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
+
+    final outputFile = File(
+      '${directory.path}/${DateTime.now().millisecondsSinceEpoch}_${attachment.fileName}',
+    );
+    await outputFile.writeAsBytes(bytes, flush: true);
+    return outputFile.path;
+  }
+
+  void _configureRealtimeSubscriptions({
+    required String userId,
+    required Iterable<String> chatIds,
+  }) {
+    _disposeRealtime();
+
+    if (!AppEnvironment.supabaseEnabled || !state.isAuthenticated) return;
+
+    final client = Supabase.instance.client;
+    _workspaceChannel = client
+        .channel('workspace:$userId')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'messages',
+          callback: (_) => _scheduleWorkspaceRefresh(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'attachments',
+          callback: (_) => _scheduleWorkspaceRefresh(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'message_reactions',
+          callback: (_) => _scheduleWorkspaceRefresh(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'message_reads',
+          callback: (_) => _scheduleWorkspaceRefresh(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'user_presence',
+          callback: (_) => _scheduleWorkspaceRefresh(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'chats',
+          callback: (_) => _scheduleWorkspaceRefresh(),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'chat_members',
+          callback: (payload) {
+            final row = payload.newRecord;
+            if (row['user_id']?.toString() == userId) {
+              _scheduleWorkspaceRefresh();
+            }
+          },
+        );
+    _workspaceChannel?.subscribe();
+
+    for (final chatId in chatIds) {
+      final typingChannel = client.channel('typing:$chatId')
+        ..onBroadcast(
+          event: 'typing',
+          callback: (payload) {
+            final chatIdValue = payload['chat_id']?.toString();
+            final userIdValue = payload['user_id']?.toString();
+            final typing = payload['typing'] == true;
+            if (chatIdValue == null ||
+                userIdValue == null ||
+                userIdValue == state.currentUserId) {
+              return;
+            }
+            _updateChat(chatIdValue, (chat) => chat.copyWith(typing: typing));
+            _typingVisibilityTimers[chatIdValue]?.cancel();
+            if (!typing) return;
+            _typingVisibilityTimers[chatIdValue] = Timer(
+              const Duration(seconds: 4),
+              () => _updateChat(chatIdValue, (chat) => chat.copyWith(typing: false)),
+            );
+          },
+        );
+      typingChannel.subscribe();
+      _typingChannels[chatId] = typingChannel;
+    }
+  }
+
+  void _scheduleWorkspaceRefresh() {
+    _workspaceRefreshTimer?.cancel();
+    _workspaceRefreshTimer = Timer(const Duration(milliseconds: 350), () {
+      unawaited(refreshCurrentSession());
+    });
+  }
+
+  void _disposeRealtime() {
+    _workspaceChannel?.unsubscribe();
+    _workspaceChannel = null;
+    for (final channel in _typingChannels.values) {
+      channel.unsubscribe();
+    }
+    _typingChannels.clear();
+    _workspaceRefreshTimer?.cancel();
+  }
+
+  void _disposeTypingTimers() {
+    for (final timer in _typingBroadcastTimers.values) {
+      timer.cancel();
+    }
+    for (final timer in _typingVisibilityTimers.values) {
+      timer.cancel();
+    }
+    _typingBroadcastTimers.clear();
+    _typingVisibilityTimers.clear();
   }
 
   Future<void> _persistDraft(String chatId, String draft) async {
@@ -1100,6 +1686,7 @@ class AppController extends Notifier<DemoAppState> {
           suggestedContacts: const [],
           profiles: {...state.profiles, user.id: currentProfile},
         );
+        _configureRealtimeSubscriptions(userId: user.id, chatIds: const []);
         return;
       }
 
@@ -1150,7 +1737,7 @@ class AppController extends Notifier<DemoAppState> {
               await client
                   .from('attachments')
                   .select(
-                    'id, message_id, storage_path, kind, original_filename, size_bytes, metadata, availability_status, expires_at',
+                    'id, message_id, bucket_name, storage_path, kind, original_filename, mime_type, size_bytes, metadata, availability_status, expires_at',
                   )
                   .inFilter('message_id', messageIds),
             );
@@ -1186,15 +1773,15 @@ class AppController extends Notifier<DemoAppState> {
       final presenceRows = List<Map<String, dynamic>>.from(
         await client
             .from('user_presence')
-            .select('user_id, status')
+            .select('user_id, status, last_seen_at')
             .inFilter('user_id', memberIds.toList()),
       );
 
-      final presenceByUserId = <String, String>{};
+      final presenceByUserId = <String, Map<String, dynamic>>{};
       for (final row in presenceRows) {
         final userId = row['user_id']?.toString();
         if (userId == null) continue;
-        presenceByUserId[userId] = row['status']?.toString() ?? 'offline';
+        presenceByUserId[userId] = row;
       }
 
       final profiles = {...state.profiles};
@@ -1278,9 +1865,9 @@ class AppController extends Notifier<DemoAppState> {
         final deliveryState =
             senderId == user.id &&
                 readReceipts.any((readerId) => readerId != user.id)
-            ? DeliveryState.read
+            ? DeliveryState.seen
             : senderId == user.id
-            ? DeliveryState.sent
+            ? DeliveryState.delivered
             : DeliveryState.sent;
 
         final message = MessageEntry(
@@ -1415,6 +2002,10 @@ class AppController extends Notifier<DemoAppState> {
         suggestedContacts: suggestedContacts,
         draftsByChat: draftsByChat,
       );
+      _configureRealtimeSubscriptions(
+        userId: user.id,
+        chatIds: chats.map((chat) => chat.id),
+      );
     } catch (error, stackTrace) {
       debugPrint('Supabase workspace hydration failed: $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -1423,14 +2014,17 @@ class AppController extends Notifier<DemoAppState> {
 
   OperatorProfile _profileFromRow(
     Map<String, dynamic> row,
-    Map<String, String> presenceByUserId,
+    Map<String, Map<String, dynamic>> presenceByUserId,
   ) {
     final id = row['id']?.toString() ?? '';
     final username = row['username']?.toString().trim();
     final displayName = row['display_name']?.toString().trim();
     final bio = row['bio']?.toString().trim();
+    final presenceRow = presenceByUserId[id];
     final presence =
-        presenceByUserId[id] ?? row['presence_status']?.toString() ?? 'offline';
+        presenceRow?['status']?.toString() ??
+        row['presence_status']?.toString() ??
+        'offline';
 
     return OperatorProfile(
       id: id,
@@ -1444,6 +2038,7 @@ class AppController extends Notifier<DemoAppState> {
           ? bio!
           : 'Authenticated Supabase operator linked to the StooPeed project.',
       presence: _presenceFromValue(presence),
+      lastSeenAt: _parseDateTime(presenceRow?['last_seen_at']),
       storageUsedLabel: '0 GB / 50 GB',
       storagePercent: 0,
     );
@@ -1511,6 +2106,12 @@ class AppController extends Notifier<DemoAppState> {
       fileSizeLabel: _storageLabelForBytes(sizeBytes),
       detailsLabel: details,
       expiresAt: expiresAt,
+      bucketName:
+          row['bucket_name']?.toString() ?? AppEnvironment.attachmentsBucket,
+      mimeType:
+          row['mime_type']?.toString() ??
+          metadata['mime_type']?.toString() ??
+          'application/octet-stream',
       storagePath: row['storage_path']?.toString() ?? '',
       unavailable: row['availability_status']?.toString() == 'expired',
     );
@@ -1534,6 +2135,20 @@ class AppController extends Notifier<DemoAppState> {
       return '${(bytes / 1024).toStringAsFixed(1)} KB';
     }
     return '$bytes B';
+  }
+
+  int _bytesFromStorageLabel(String label) {
+    final match = RegExp(r'([\d.]+)\s*(B|KB|MB|GB)', caseSensitive: false)
+        .firstMatch(label.trim());
+    if (match == null) return 0;
+    final value = double.tryParse(match.group(1) ?? '') ?? 0;
+    final unit = (match.group(2) ?? 'B').toUpperCase();
+    return switch (unit) {
+      'GB' => (value * 1024 * 1024 * 1024).round(),
+      'MB' => (value * 1024 * 1024).round(),
+      'KB' => (value * 1024).round(),
+      _ => value.round(),
+    };
   }
 
   OperatorPresence _presenceFromValue(String? value) {

@@ -10,6 +10,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('STOOPEED'), findsOneWidget);
-    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
   });
 }

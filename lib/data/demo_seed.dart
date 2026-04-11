@@ -147,7 +147,7 @@ class DemoSeed {
           senderId: currentOperatorId,
           body: 'Confirmed. Monitoring the uplink for the signature.',
           sentAt: now.subtract(const Duration(minutes: 17)),
-          deliveryState: DeliveryState.read,
+          deliveryState: DeliveryState.seen,
         ),
         MessageEntry(
           id: 'msg_3',
@@ -155,7 +155,7 @@ class DemoSeed {
           senderId: currentOperatorId,
           body: 'Original image packet attached.',
           sentAt: now.subtract(const Duration(minutes: 15)),
-          deliveryState: DeliveryState.read,
+          deliveryState: DeliveryState.seen,
           attachment: AttachmentPayload(
             id: 'att_1',
             kind: AttachmentKind.image,
@@ -232,7 +232,7 @@ class DemoSeed {
           senderId: currentOperatorId,
           body: 'Reference packet archived locally.',
           sentAt: now.subtract(const Duration(hours: 1)),
-          deliveryState: DeliveryState.read,
+          deliveryState: DeliveryState.seen,
           attachment: AttachmentPayload(
             id: 'att_saved_1',
             kind: AttachmentKind.file,

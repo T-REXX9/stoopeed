@@ -1,7 +1,12 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:mime/mime.dart';
+import 'package:open_filex/open_filex.dart';
 
 import '../../../application/app_controller.dart';
 import '../../../domain/models.dart';
@@ -147,6 +152,7 @@ class _ChatConversationScreenState
 
   @override
   void dispose() {
+    ref.read(appControllerProvider.notifier).updateTypingState(widget.chatId, false);
     _composerController.dispose();
     _searchController.dispose();
     _focusNode.dispose();
@@ -167,11 +173,11 @@ class _ChatConversationScreenState
         );
     if (!mounted) return;
     _composerController.clear();
+    ref.read(appControllerProvider.notifier).updateTypingState(widget.chatId, false);
     setState(() => _replyingTo = null);
   }
 
   Future<void> _showAttachmentSheet() async {
-    final controller = ref.read(appControllerProvider.notifier);
     final selected = await showModalBottomSheet<AttachmentKind>(
       context: context,
       backgroundColor: StoopeedColors.surfaceLow,
@@ -208,8 +214,79 @@ class _ChatConversationScreenState
     );
 
     if (selected != null) {
-      await controller.sendAttachment(widget.chatId, selected);
+      await _pickAndSendAttachment(selected);
     }
+  }
+
+  Future<void> _pickAndSendAttachment(AttachmentKind kind) async {
+    final result = await FilePicker.platform.pickFiles(
+      withData: true,
+      type: switch (kind) {
+        AttachmentKind.image => FileType.image,
+        AttachmentKind.video => FileType.video,
+        AttachmentKind.file => FileType.any,
+      },
+    );
+    if (result == null || result.files.isEmpty) return;
+
+    final picked = result.files.single;
+    if (picked.bytes == null && picked.path == null) return;
+    final bytes = picked.bytes ?? await File(picked.path!).readAsBytes();
+    final mimeType =
+        lookupMimeType(picked.name, headerBytes: bytes) ??
+        switch (kind) {
+          AttachmentKind.image => 'image/png',
+          AttachmentKind.video => 'video/mp4',
+          AttachmentKind.file => 'application/octet-stream',
+        };
+    if (!mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: StoopeedColors.surfaceLow,
+        title: const Text('Send Original Attachment'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(picked.name, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(
+              '${_formatBytes(picked.size)} • $mimeType',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'This file will upload uncompressed to private Supabase storage and expire after 5 days.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Send'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await ref.read(appControllerProvider.notifier).sendAttachment(
+      widget.chatId,
+      kind: kind,
+      bytes: bytes,
+      fileName: picked.name,
+      sizeBytes: picked.size,
+      mimeType: mimeType,
+      localSourcePath: picked.path,
+      metadata: {'mime_type': mimeType},
+    );
   }
 
   Future<void> _showMessageActions(MessageEntry message) async {
@@ -265,11 +342,39 @@ class _ChatConversationScreenState
                   ListTile(
                     leading: const Icon(Icons.download_rounded),
                     title: const Text('Download original'),
+                    onTap: () async {
+                      Navigator.of(context).pop();
+                      final outputPath = await ref
+                          .read(appControllerProvider.notifier)
+                          .startDownload(widget.chatId, message.id);
+                      if (outputPath != null) {
+                        await OpenFilex.open(outputPath);
+                      }
+                    },
+                  ),
+                if (message.attachment?.uploadFailed == true)
+                  ListTile(
+                    leading: const Icon(Icons.refresh_rounded),
+                    title: const Text('Retry upload'),
                     onTap: () {
                       Navigator.of(context).pop();
                       ref
                           .read(appControllerProvider.notifier)
-                          .startDownload(widget.chatId, message.id);
+                          .retryAttachmentUpload(widget.chatId, message.id);
+                    },
+                  ),
+                if (message.attachment?.downloadFailed == true)
+                  ListTile(
+                    leading: const Icon(Icons.refresh_rounded),
+                    title: const Text('Retry download'),
+                    onTap: () async {
+                      Navigator.of(context).pop();
+                      final outputPath = await ref
+                          .read(appControllerProvider.notifier)
+                          .retryAttachmentDownload(widget.chatId, message.id);
+                      if (outputPath != null) {
+                        await OpenFilex.open(outputPath);
+                      }
                     },
                   ),
                 if (message.isOutgoing(currentUserId) && !message.deleted)
@@ -379,8 +484,10 @@ class _ChatConversationScreenState
         subtitle: chat.savedMessages
             ? 'Private self-chat'
             : counterpart?.presence == OperatorPresence.online
-            ? 'online_secure'
-            : counterpart?.handle ?? chat.handle,
+            ? 'Online'
+            : counterpart?.lastSeenAt == null
+            ? counterpart?.handle ?? chat.handle
+            : 'Last seen ${DateFormat('MMM d, HH:mm').format(counterpart!.lastSeenAt!)}',
         leading: IconButton(
           onPressed: () => context.go(chat.savedMessages ? '/saved' : '/chats'),
           icon: const Icon(Icons.arrow_back_rounded),
@@ -506,9 +613,16 @@ class _ChatConversationScreenState
                           focusNode: _focusNode,
                           minLines: 1,
                           maxLines: 4,
-                          onChanged: (value) => ref
-                              .read(appControllerProvider.notifier)
-                              .updateDraft(widget.chatId, value),
+                          onChanged: (value) {
+                            final controller = ref.read(
+                              appControllerProvider.notifier,
+                            );
+                            controller.updateDraft(widget.chatId, value);
+                            controller.updateTypingState(
+                              widget.chatId,
+                              value.trim().isNotEmpty,
+                            );
+                          },
                           decoration: const InputDecoration(
                             hintText: 'Input encrypted data...',
                           ),
@@ -773,21 +887,24 @@ class _MessageBubble extends StatelessWidget {
                     DateFormat('HH:mm').format(message.sentAt),
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    switch (message.deliveryState) {
-                      DeliveryState.sending => Icons.schedule_rounded,
-                      DeliveryState.sent => Icons.done_rounded,
-                      DeliveryState.read => Icons.done_all_rounded,
-                      DeliveryState.failed => Icons.error_outline_rounded,
-                    },
-                    size: 16,
-                    color: switch (message.deliveryState) {
-                      DeliveryState.read => StoopeedColors.secondary,
-                      DeliveryState.failed => StoopeedColors.danger,
-                      _ => StoopeedColors.outline,
-                    },
-                  ),
+                  if (outgoing) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      switch (message.deliveryState) {
+                        DeliveryState.sending => Icons.schedule_rounded,
+                        DeliveryState.sent => Icons.done_rounded,
+                        DeliveryState.delivered => Icons.done_all_rounded,
+                        DeliveryState.seen => Icons.visibility_rounded,
+                        DeliveryState.failed => Icons.error_outline_rounded,
+                      },
+                      size: 16,
+                      color: switch (message.deliveryState) {
+                        DeliveryState.seen => StoopeedColors.secondary,
+                        DeliveryState.failed => StoopeedColors.danger,
+                        _ => StoopeedColors.outline,
+                      },
+                    ),
+                  ],
                 ],
               ),
             ],
@@ -905,6 +1022,17 @@ class _AttachmentCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 ProgressMeter(progress: progress),
               ],
+              if (attachment.uploadFailed) ...[
+                const SizedBox(height: 12),
+                Text(
+                  attachment.transferError.isEmpty
+                      ? 'Upload failed. Retry from the attachment actions.'
+                      : attachment.transferError,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: StoopeedColors.danger,
+                  ),
+                ),
+              ],
               if (attachment.downloadProgress case final progress?
                   when progress < 1) ...[
                 const SizedBox(height: 12),
@@ -918,6 +1046,17 @@ class _AttachmentCard extends StatelessWidget {
                 const StatusChip(
                   label: 'Downloaded',
                   color: StoopeedColors.secondary,
+                ),
+              ],
+              if (attachment.downloadFailed) ...[
+                const SizedBox(height: 12),
+                Text(
+                  attachment.transferError.isEmpty
+                      ? 'Download failed. Retry from the attachment actions.'
+                      : attachment.transferError,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: StoopeedColors.danger,
+                  ),
                 ),
               ],
             ],
@@ -951,4 +1090,17 @@ class _AttachmentOption extends StatelessWidget {
       onTap: () => Navigator.of(context).pop(kind),
     );
   }
+}
+
+String _formatBytes(int bytes) {
+  if (bytes >= 1024 * 1024 * 1024) {
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
+  }
+  if (bytes >= 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  if (bytes >= 1024) {
+    return '${(bytes / 1024).toStringAsFixed(1)} KB';
+  }
+  return '$bytes B';
 }

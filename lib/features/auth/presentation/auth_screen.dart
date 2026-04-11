@@ -9,10 +9,12 @@ import '../../../domain/models.dart';
 import '../../../shared/widgets/stoopeed_ui.dart';
 import '../../../theme/stoopeed_theme.dart';
 
-enum _AuthMode { signIn, signUp, forgot }
+enum AuthScreenMode { signIn, signUp, forgot }
 
 class AuthScreen extends ConsumerStatefulWidget {
-  const AuthScreen({super.key});
+  const AuthScreen({super.key, required this.initialMode});
+
+  final AuthScreenMode initialMode;
 
   @override
   ConsumerState<AuthScreen> createState() => _AuthScreenState();
@@ -22,8 +24,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _usernameController = TextEditingController();
-  _AuthMode _mode = _AuthMode.signIn;
+  late AuthScreenMode _mode;
   bool _submitting = false;
+  bool _resetRequested = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _mode = widget.initialMode;
+  }
 
   @override
   void dispose() {
@@ -38,19 +47,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     setState(() => _submitting = true);
 
     try {
-      if (_mode == _AuthMode.forgot) {
+      if (_mode == AuthScreenMode.forgot) {
         await controller.requestPasswordReset(_emailController.text.trim());
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              ref.read(appControllerProvider).supabaseConfigured
-                  ? 'Password reset email requested from Supabase.'
-                  : 'Reset route queued for demo operator inbox.',
-            ),
-          ),
-        );
-        setState(() => _submitting = false);
+        setState(() {
+          _submitting = false;
+          _resetRequested = true;
+        });
         return;
       }
 
@@ -58,7 +61,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
         email: _emailController.text.trim(),
         password: _passwordController.text,
         username: _usernameController.text.trim(),
-        isRegistration: _mode == _AuthMode.signUp,
+        isRegistration: _mode == AuthScreenMode.signUp,
       );
 
       if (!mounted) return;
@@ -136,23 +139,58 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     children: [
                       _ModeChip(
                         label: 'Sign In',
-                        selected: _mode == _AuthMode.signIn,
-                        onTap: () => setState(() => _mode = _AuthMode.signIn),
+                        selected: _mode == AuthScreenMode.signIn,
+                        onTap: () => setState(() {
+                          _mode = AuthScreenMode.signIn;
+                          _resetRequested = false;
+                        }),
                       ),
                       _ModeChip(
                         label: 'Sign Up',
-                        selected: _mode == _AuthMode.signUp,
-                        onTap: () => setState(() => _mode = _AuthMode.signUp),
+                        selected: _mode == AuthScreenMode.signUp,
+                        onTap: () => setState(() {
+                          _mode = AuthScreenMode.signUp;
+                          _resetRequested = false;
+                        }),
                       ),
                       _ModeChip(
                         label: 'Forgot',
-                        selected: _mode == _AuthMode.forgot,
-                        onTap: () => setState(() => _mode = _AuthMode.forgot),
+                        selected: _mode == AuthScreenMode.forgot,
+                        onTap: () => setState(() {
+                          _mode = AuthScreenMode.forgot;
+                          _resetRequested = false;
+                        }),
                       ),
                     ],
                   ),
                   const SizedBox(height: 24),
-                  if (_mode == _AuthMode.signUp) ...[
+                  if (_resetRequested) ...[
+                    ObsidianPanel(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Reset Link Sent',
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            state.supabaseConfigured
+                                ? 'A password reset link was sent to ${_emailController.text.trim()}. Continue back to sign in after resetting your password.'
+                                : 'Demo reset request queued. Return to sign in to continue the flow.',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: () => context.go('/sign-in'),
+                            child: const Text('Back To Sign In'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else ...[
+                  if (_mode == AuthScreenMode.signUp) ...[
                     TextField(
                       controller: _usernameController,
                       decoration: const InputDecoration(labelText: 'Username'),
@@ -166,7 +204,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
-                  if (_mode != _AuthMode.forgot)
+                  if (_mode != AuthScreenMode.forgot)
                     TextField(
                       controller: _passwordController,
                       obscureText: true,
@@ -188,13 +226,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                     child: Text(
                       _submitting
                           ? 'AUTHENTICATING...'
-                          : _mode == _AuthMode.forgot
+                          : _mode == AuthScreenMode.forgot
                           ? 'Queue Reset'
-                          : _mode == _AuthMode.signUp
+                          : _mode == AuthScreenMode.signUp
                           ? 'Request Node Access'
                           : 'Authenticate',
                     ),
                   ),
+                  ],
                   const SizedBox(height: 18),
                   Text(
                     state.hasAcceptedTerms

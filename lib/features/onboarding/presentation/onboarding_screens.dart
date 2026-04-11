@@ -149,25 +149,56 @@ class WelcomeScreen extends ConsumerWidget {
                       ),
                     ),
                     onPressed: () {
-                      context.go(state.hasAcceptedTerms ? '/auth' : '/terms');
+                      context.go(state.hasAcceptedTerms ? '/sign-in' : '/terms');
                     },
-                    child: const Text('Get Started'),
+                    child: const Text('Sign In'),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 14),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                foregroundColor: StoopeedColors.primary,
-                side: BorderSide(
-                  color: StoopeedColors.outlineVariant.withValues(alpha: 0.45),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: StoopeedColors.primary,
+                      side: BorderSide(
+                        color: StoopeedColors.outlineVariant.withValues(alpha: 0.45),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    onPressed: () =>
+                        context.go(state.hasAcceptedTerms ? '/sign-up' : '/terms'),
+                    child: const Text('Sign Up'),
+                  ),
                 ),
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: StoopeedColors.secondary,
+                      side: BorderSide(
+                        color: StoopeedColors.secondary.withValues(alpha: 0.35),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                    ),
+                    onPressed: () => context.go(
+                      state.hasAcceptedTerms ? '/forgot-password' : '/terms',
+                    ),
+                    child: const Text('Forgot Password'),
+                  ),
                 ),
-              ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            TextButton(
               onPressed: () => context.go('/terms'),
               child: Text(
                 state.hasAcceptedTerms ? 'Review Terms' : 'Accept Terms First',

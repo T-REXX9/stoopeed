@@ -52,7 +52,25 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const WelcomeScreen(),
       ),
       GoRoute(path: '/terms', builder: (context, state) => const TermsScreen()),
-      GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
+      GoRoute(
+        path: '/auth',
+        redirect: (context, state) => '/sign-in',
+      ),
+      GoRoute(
+        path: '/sign-in',
+        builder: (context, state) =>
+            const AuthScreen(initialMode: AuthScreenMode.signIn),
+      ),
+      GoRoute(
+        path: '/sign-up',
+        builder: (context, state) =>
+            const AuthScreen(initialMode: AuthScreenMode.signUp),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (context, state) =>
+            const AuthScreen(initialMode: AuthScreenMode.forgot),
+      ),
       GoRoute(
         path: '/access-review',
         builder: (context, state) => const AccessReviewScreen(),
@@ -88,7 +106,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == '/splash' ||
           location == '/welcome' ||
           location == '/terms' ||
-          location == '/auth';
+          location == '/auth' ||
+          location == '/sign-in' ||
+          location == '/sign-up' ||
+          location == '/forgot-password';
       final isAccessReview = location == '/access-review';
       final requiresAuth = !isPublic;
 
@@ -100,7 +121,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return appState.isAuthenticated ? signedInLanding(appState) : '/welcome';
       }
 
-      if (!appState.hasAcceptedTerms && location == '/auth') {
+      if (!appState.hasAcceptedTerms &&
+          (location == '/auth' ||
+              location == '/sign-in' ||
+              location == '/sign-up' ||
+              location == '/forgot-password')) {
         return '/terms';
       }
 
@@ -122,7 +147,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return appState.canUseMessenger ? '/chats' : '/access-review';
       }
 
-      if (appState.isAuthenticated && location == '/auth') {
+      if (appState.isAuthenticated &&
+          (location == '/auth' ||
+              location == '/sign-in' ||
+              location == '/sign-up' ||
+              location == '/forgot-password')) {
         return signedInLanding(appState);
       }
 
